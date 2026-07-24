@@ -1,0 +1,72 @@
+// 
+// Decompiled by Procyon v0.6-prerelease
+// 
+
+package age.of.civilizations2.jakowski.lukasz;
+
+import java.util.ArrayList;
+import java.util.List;
+
+class AI_Build_Fort extends AI_Build
+{
+    private List<Integer> lBuildCost;
+    
+    protected AI_Build_Fort(final int nCivID, final long nMoney) {
+        super(nCivID, nMoney);
+        this.lBuildCost = new ArrayList<Integer>();
+        try {
+            for (int i = 0; i < BuildingsManager.getFort_MaxLevel(); ++i) {
+                this.lBuildCost.add(BuildingsManager.getFort_BuildCost(i + 1, CFG.game.getCiv(nCivID).getProvinceID(0)));
+                this.lProvincesToBuild.add(new ArrayList<Integer>());
+            }
+            if (this.getMoney(nCivID) >= this.lBuildCost.get(0)) {
+                for (int i = 0; i < CFG.game.getCiv(nCivID).getNumOfProvinces(); ++i) {
+                    if (!CFG.game.getProvince(CFG.game.getCiv(nCivID).getProvinceID(i)).isOccupied() && CFG.game.getProvince(CFG.game.getCiv(nCivID).getProvinceID(i)).getProvinceStability() > CFG.game.getCiv(nCivID).civGameData.civPersonality.BUILD_MIN_STABILITY && CFG.game.getProvince(CFG.game.getCiv(nCivID).getProvinceID(i)).getRevolutionaryRisk() <= CFG.game.getCiv(nCivID).civGameData.civPersonality.BUILD_MAX_REV_RISK && BuildingsManager.canBuildFort(CFG.game.getCiv(nCivID).getProvinceID(i)) && CFG.game.getCiv(nCivID).isInConstruction(CFG.game.getCiv(nCivID).getProvinceID(i), ConstructionType.FORT) == 0) {
+                        try {
+                            if (nMoney >= this.lBuildCost.get(CFG.game.getProvince(CFG.game.getCiv(nCivID).getProvinceID(i)).getLevelOfFort())) {
+                                this.lProvincesToBuild.get(CFG.game.getProvince(CFG.game.getCiv(nCivID).getProvinceID(i)).getLevelOfFort()).add(CFG.game.getCiv(nCivID).getProvinceID(i));
+                                ++this.iProvincesToBuild_NumOfElements;
+                                this.iMaxDangerLevel = Math.max(this.iMaxDangerLevel, CFG.game.getProvince(CFG.game.getCiv(nCivID).getProvinceID(i)).getDangerLevel());
+                            }
+                        }
+                        catch (IndexOutOfBoundsException ex2) {}
+                    }
+                }
+            }
+        }
+        catch (IndexOutOfBoundsException ex) {
+            CFG.exceptionStack(ex);
+        }
+    }
+    
+    @Override
+    protected int getNumOfAlreadyBuilt(final int nCivID) {
+        return CFG.game.getCiv(nCivID).iNumOf_Libraries;
+    }
+    
+    @Override
+    protected boolean build(final int nCivID, final int iteration, boolean out) {
+        int iBestProvinceID = -1;
+        float iBestProvinceID_Score = 0.0f;
+        for (int i = this.lProvincesToBuild.size() - 1; i >= 0; --i) {
+            for (int j = this.lProvincesToBuild.get(i).size() - 1; j >= 0; --j) {
+                if (iBestProvinceID < 0) {
+                    iBestProvinceID = this.lProvincesToBuild.get(i).get(j);
+                    iBestProvinceID_Score = this.getProvinceBuildScore(nCivID, iBestProvinceID);
+                }
+                else if (this.getProvinceBuildScore(nCivID, this.lProvincesToBuild.get(i).get(j)) > iBestProvinceID_Score) {
+                    iBestProvinceID = this.lProvincesToBuild.get(i).get(j);
+                    iBestProvinceID_Score = this.getProvinceBuildScore(nCivID, iBestProvinceID);
+                }
+            }
+        }
+        if (iBestProvinceID >= 0 && BuildingsManager.constructFort(iBestProvinceID, nCivID)) {
+            out = true;
+        }
+        return out;
+    }
+    
+    protected float getProvinceBuildScore(final int nCivID, final int nProvinceID) {
+        return CFG.game.getProvince(nProvinceID).getPopulationData().getPopulation() * (1.0f - CFG.game.getCiv(nCivID).civGameData.civPersonality.BUILD_STABILITY_SCORE + CFG.game.getCiv(nCivID).civGameData.civPersonality.BUILD_STABILITY_SCORE * CFG.game.getProvince(nProvinceID).getProvinceStability()) * (1.0f - CFG.game.getCiv(nCivID).civGameData.civPersonality.BUILD_DANGER_SCORE * CFG.game.getProvince(nProvinceID).getDangerLevel() / this.iMaxDangerLevel) * (1.0f - CFG.game.getProvince(nProvinceID).getRevolutionaryRisk());
+    }
+}
